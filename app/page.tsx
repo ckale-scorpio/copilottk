@@ -1,65 +1,169 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { useCopilotReadable, useCopilotAction } from "@copilotkit/react-core";
+import { CopilotSidebar } from "@copilotkit/react-ui";
+
+type Todo = { id: string; text: string; done: boolean };
 
 export default function Home() {
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [input, setInput] = useState("");
+
+  // Expose the todo list to the agent on every render
+  useCopilotReadable({
+    description: "The user's current todo list",
+    value: todos,
+  });
+
+  // Let the agent add todos
+  useCopilotAction({
+    name: "addTodo",
+    description: "Add a new todo item to the list.",
+    parameters: [
+      {
+        name: "text",
+        type: "string",
+        description: "The todo text",
+        required: true,
+      },
+    ],
+    handler: ({ text }) => {
+      setTodos((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), text, done: false },
+      ]);
+    },
+  });
+
+  // Let the agent toggle a todo's done state
+  useCopilotAction({
+    name: "toggleTodo",
+    description: "Toggle the done state of a todo item by its id.",
+    parameters: [
+      {
+        name: "id",
+        type: "string",
+        description: "The id of the todo to toggle",
+        required: true,
+      },
+    ],
+    handler: ({ id }) => {
+      setTodos((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+      );
+    },
+  });
+
+  // Let the agent remove a todo
+  useCopilotAction({
+    name: "removeTodo",
+    description: "Remove a todo item by its id.",
+    parameters: [
+      {
+        name: "id",
+        type: "string",
+        description: "The id of the todo to remove",
+        required: true,
+      },
+    ],
+    handler: ({ id }) => {
+      setTodos((prev) => prev.filter((t) => t.id !== id));
+    },
+  });
+
+  function addManually() {
+    const text = input.trim();
+    if (!text) return;
+    setTodos((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), text, done: false },
+    ]);
+    setInput("");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="min-h-screen bg-slate-50">
+      <main className="max-w-xl mx-auto px-4 py-12">
+        <h1 className="text-3xl font-bold text-slate-900 mb-8">
+          📝 Todo Copilot
+        </h1>
+
+        {/* Manual add */}
+        <div className="flex gap-2 mb-6">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addManually()}
+            placeholder="Add a task…"
+            className="flex-1 px-4 py-2.5 rounded-lg border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-slate-900"
+          />
+          <button
+            onClick={addManually}
+            className="px-5 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 transition-colors"
+          >
+            Add
+          </button>
+        </div>
+
+        {/* Todo list */}
+        {todos.length === 0 ? (
+          <p className="text-slate-400 text-center mt-16">
+            No tasks yet. Add one above or ask the copilot →
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        ) : (
+          <ul className="space-y-2">
+            {todos.map((todo) => (
+              <li
+                key={todo.id}
+                className="flex items-center gap-3 px-4 py-3 bg-white rounded-lg border border-slate-200"
+              >
+                <input
+                  type="checkbox"
+                  checked={todo.done}
+                  onChange={() =>
+                    setTodos((prev) =>
+                      prev.map((t) =>
+                        t.id === todo.id ? { ...t, done: !t.done } : t
+                      )
+                    )
+                  }
+                  className="w-4 h-4 cursor-pointer accent-slate-900"
+                />
+                <span
+                  className={`flex-1 text-sm ${
+                    todo.done
+                      ? "line-through text-slate-400"
+                      : "text-slate-800"
+                  }`}
+                >
+                  {todo.text}
+                </span>
+                <button
+                  onClick={() =>
+                    setTodos((prev) => prev.filter((t) => t.id !== todo.id))
+                  }
+                  className="text-slate-300 hover:text-slate-500 text-lg leading-none transition-colors"
+                  title="Remove"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </main>
+
+      {/* CopilotKit chat sidebar */}
+      <CopilotSidebar
+        instructions="You help the user manage their todo list. You can add tasks (addTodo), toggle them done/undone (toggleTodo using the item's id from the readable), and remove them (removeTodo). When the user asks what's on the list, read the current todos from context."
+        labels={{
+          title: "Todo Copilot",
+          initial:
+            "Hi! I can help manage your tasks. Try:\n• 'Add: buy milk'\n• 'Mark the first task done'\n• 'What's on my list?'\n• 'Remove all done tasks'",
+        }}
+        defaultOpen={true}
+      />
     </div>
   );
 }
